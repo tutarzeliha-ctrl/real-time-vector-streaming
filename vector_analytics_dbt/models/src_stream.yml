@@ -1,0 +1,8 @@
+version: 2
+
+sources:
+  - name: stream_data
+    database: vector_db
+    schema: main
+    tables:
+      - name: raw_stream_events
