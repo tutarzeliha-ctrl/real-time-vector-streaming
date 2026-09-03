@@ -1,25 +1,27 @@
+from kafka import KafkaProducer
 import json
 import time
-from kafka import KafkaProducer
 
-# Initialize Kafka producer and define JSON serializer
+# Initialize Kafka producer with explicit API version
 producer = KafkaProducer(
-    bootstrap_servers=['127.0.0.1:9092'],
-    value_serializer=lambda v: json.dumps(v).encode('utf-8')
+    bootstrap_servers=['localhost:9092'],
+    api_version=(7, 4, 0),
+    value_serializer=lambda x: json.dumps(x).encode('utf-8')
 )
 
-print("🚀 Real-time Vector Streaming Producer Started...")
+print("Kafka Producer is active, sending messages...")
 
-# Define sample streaming events
-stream_events = [
-    {"event_id": "EVT-9001", "action": "product_updated", "text": "Real-time vector streaming pipeline connected for live RAG updates."},
-    {"event_id": "EVT-9002", "action": "schema_changed", "text": "Table dim_orders schema updated: added payment_status (VARCHAR)."}
-]
-
-# Send events to the Kafka topic sequentially
-for event in stream_events:
-    producer.send('vector-stream-topic', value=event)
-    print(f"Sent to Kafka: {event['event_id']}")
-    time.sleep(2)
+# Send test data
+for i in range(5):
+    data = {
+        "id": i,
+        "event": "user_created",
+        "name": f"User_{i}",
+        "email": f"user_{i}@example.com"
+    }
+    producer.send('user-events', value=data)
+    print(f"Sent: {data}")
+    time.sleep(1)
 
 producer.flush()
+print("All messages have been successfully sent to Kafka!")
