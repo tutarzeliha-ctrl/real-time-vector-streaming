@@ -1,56 +1,30 @@
-# 🚀 Real-time Vector Streaming & ChromaDB Pipeline
+# real-time-vector-streaming
 
-A real-time data engineering and streaming architecture designed to ingest event streams via **Apache Kafka**, process and generate vector embeddings using **Sentence-Transformers**, persist vector spaces locally in **ChromaDB**, and monitor live data flows through an interactive **Streamlit** dashboard.
+A small local demo: user events go through Kafka into a ChromaDB collection, and a Streamlit page shows what was stored.
 
----
+## What it does
 
-## 🏗️ Architecture & Workflow
+1. `producer.py` sends 5 test `user_created` events to the Kafka topic `user-events`.
+2. `cdc_producer.py` (optional) polls a PostgreSQL `users` table every 2 seconds and sends rows with a higher `id` than the last one it saw to the same topic.
+3. `consumer_vector_stream.py` reads `user-events` and upserts each event into the ChromaDB collection `user_vector_collection`, keyed by user id. ChromaDB embeds the text with its default model, all-MiniLM-L6-v2 (384 dimensions).
+4. `app.py` (Streamlit) lists the collections, the record count and each stored record with its embedding size.
 
-1. **Event Generation (`producer.py`):** Simulates real-time application events (e.g., product updates, schema changes) and streams them to Kafka topics.
-2. **Stream Processing & Embedding (`consumer_vector_stream.py`):** Consumes messages from Kafka, generates 384-dimensional vector embeddings using `all-MiniLM-L6-v2`, and upserts them directly into ChromaDB.
-3. **Vector Persistence & Storage (`ChromaDB`):** Local persistent vector database storing high-dimensional embeddings and contextual metadata.
-4. **Interactive Dashboard (`app.py`):** A Streamlit-powered web application providing real-time visibility into stored vector counts, collections, and recent event metadata.
+`consumer.py` and `cdc_consumer.py` only print the events; they are for checking the topic.
 
----
+## Run (Windows PowerShell)
 
-## 🛠️ Tech Stack
+```powershell
+docker compose up -d                       # Zookeeper, Kafka, PostgreSQL
+python -m venv venv; .\venv\Scripts\Activate.ps1
+pip install kafka-python chromadb streamlit psycopg2-binary
+python consumer_vector_stream.py           # terminal 1
+python producer.py                         # terminal 2
+streamlit run app.py                       # terminal 3
+```
 
-* **Streaming & Orchestration:** Apache Kafka, Apache Zookeeper, ksqlDB
-* **Data Processing & AI/ML:** Python, Sentence-Transformers (`all-MiniLM-L6-v2`)
-* **Vector Database:** ChromaDB (Persistent Client)
-* **Visualization & Monitoring:** Streamlit
-* **Containerization:** Docker & Docker Compose
+## Limits
 
----
-
-## 🚀 Quick Start & Installation
-
-### 1. Clone the Repository
-```bash
-git clone [https://github.com/tutarzeliha-ctrl/real-time-vector-streaming.git](https://github.com/tutarzeliha-ctrl/real-time-vector-streaming.git)
-cd real-time-vector-streaming
-2. Start Infrastructure (Docker Compose)
-Bash
-docker-compose up -d
-3. Set Up Virtual Environment & Dependencies
-Bash
-python -m venv venv
-# On Windows (PowerShell):
-.\venv\Scripts\Activate.ps1
-# Install requirements
-pip install kafka-python sentence-transformers chromadb streamlit requests snowflake-connector-python
-4. Run the Pipeline
-Start the Consumer (Terminal 1):
-
-Bash
-python consumer_vector_stream.py
-Start the Producer (Terminal 2):
-
-Bash
-python producer.py
-Launch the Streamlit Dashboard (Terminal 3):
-
-Bash
-streamlit run app.py
-📊 Dashboard Preview
-(Real-time monitoring of vector embeddings, collection metrics, and event metadata)
+- Not change data capture: `cdc_producer.py` polls by increasing `id`, so updates and deletes are not seen. A real CDC setup would use Debezium on the PostgreSQL WAL (as in [realtime-cdc-lakehouse](https://github.com/tutarzeliha-ctrl/realtime-cdc-lakehouse)).
+- No tests and no similarity search yet; the page shows stored records, not query results.
+- Upserts are keyed by user id, so replaying the topic does not create duplicates, but offsets are auto-committed, so a crash between a commit and its upsert can skip an event.
+- Local demo only: one Kafka broker, a local ChromaDB folder, test data.
